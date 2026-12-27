@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Schach-Eröffnungstrainer</title>
+<meta name="claude:search" content="Ein Schach-Eröffnungstrainer als Quiz: Du findest die richtigen Züge in 16 Standard-Eröffnungen (Sizilianisch, Französisch, Spanisch, Italienisch, Damengambit, Indisch, Caro-Kann und mehr), wahlweise mit Weiß oder Schwarz. Mit Hinweisen, Zug zurück, Erklärungen zu jedem Zug, Fortschrittsanzeige und hellem oder dunklem Design. Ähnlich wie ein Opening-Trainer oder Chessable-Drill.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f4ef;--fg:#1d1d1b;--card:#fff;--lt:#ecdcb8;--dk:#b58863;--ac:#2f7d5b;--bd:#d8d2c4;--mut:#6b685f;--hl:rgba(246,222,70,.7);--hint:rgba(70,150,255,.6);--sel:rgba(47,125,91,.55);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16171a;--fg:#e8e6e1;--card:#202226;--lt:#c9b790;--dk:#7a5a3e;--ac:#4fb287;--bd:#34373d;--mut:#9a978e}}
+:root[data-theme="dark"]{--bg:#16171a;--fg:#e8e6e1;--card:#202226;--lt:#c9b790;--dk:#7a5a3e;--ac:#4fb287;--bd:#34373d;--mut:#9a978e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:520px;margin:0 auto;padding:14px}
+h1{font-size:1.2rem;margin:0}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;margin-bottom:10px}
+button,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 12px}
+button{cursor:pointer}
+button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+select{flex:1;min-width:0}
+#board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;margin-bottom:10px}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;font-size:min(9.5vw,46px);line-height:1;cursor:pointer;user-select:none}
+.sq.l{background:var(--lt)}.sq.d{background:var(--dk)}
+.sq.last::after,.sq.sel::after,.sq.hint::after{content:"";position:absolute;inset:0}
+.sq.last::after{background:var(--hl)}.sq.sel::after{background:var(--sel)}.sq.hint::after{background:var(--hint)}
+.pc{position:relative;z-index:1}
+.pc.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000}
+.pc.b{color:#111;text-shadow:0 0 2px rgba(255,255,255,.5)}
+#msg{min-height:3.2em}
+.mut{color:var(--mut);font-size:.9rem}
+.ok{color:var(--ac);font-weight:600}
+.bad{color:#c0392b;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td,th{text-align:left;padding:3px 4px;border-bottom:1px solid var(--bd)}
+:root{--bg:#e7e5e0;--fg:#262421;--card:#fff;--lt:#ebecd0;--dk:#779556;--ac:#81b64c;--bd:#d9d6cf;--mut:#6f6c66;--btn:#e3e1dc}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#312e2b;--fg:#f2f2f2;--card:#262421;--lt:#ebecd0;--dk:#779556;--ac:#81b64c;--bd:#3c3935;--mut:#a8a6a3;--btn:#4b4845}}
+:root[data-theme="dark"]{--bg:#312e2b;--fg:#f2f2f2;--card:#262421;--lt:#ebecd0;--dk:#779556;--ac:#81b64c;--bd:#3c3935;--mut:#a8a6a3;--btn:#4b4845}
+h1{font-weight:800;letter-spacing:.2px}
+.card{border:0;border-radius:8px;background:var(--card)}
+button,select{border:0;border-radius:8px;background:var(--btn);color:var(--fg);font-weight:600}
+button{border-bottom:4px solid rgba(0,0,0,.28)}
+button:active{transform:translateY(2px);border-bottom-width:2px}
+button.on{background:var(--ac);color:#fff;border-bottom-color:#457524}
+#board{grid-template-rows:repeat(8,minmax(0,1fr));grid-template-columns:repeat(8,minmax(0,1fr));container-type:inline-size;border-radius:5px;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.sq{font-size:10.5cqw;min-width:0;min-height:0;overflow:visible}
+.sq.last::after,.sq.sel::after{background:rgba(255,255,51,.5)}
+.sq.hint::after{background:rgba(70,150,255,.55)}
+.sq i{position:absolute;font:700 clamp(8px,2.6cqw,12px)/1 system-ui,sans-serif;z-index:2;pointer-events:none}
+.sq i.rk{top:3px;left:4px}.sq i.fl{bottom:3px;right:4px}
+.sq.l i{color:#779556}.sq.d i{color:#ebecd0}
+.pc{will-change:transform}
+.pc.w{text-shadow:0 0 1px #000,0 0 2px #000,0 2px 2px rgba(0,0,0,.35)}
+.shake{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#board{touch-action:none}
+.pc{cursor:grab}
+.sq.dot::before{content:"";position:absolute;width:32%;height:32%;border-radius:50%;background:rgba(0,0,0,.2);z-index:3;pointer-events:none}
+.sq.cap::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,transparent 62%,rgba(0,0,0,.2) 63%);pointer-events:none}
+.bar{display:flex;align-items:center;gap:8px;padding:4px;font-weight:700;min-height:36px}
+.bar .av{font-size:1.4rem}
+.bar .cp{flex:1;font-size:1.1rem;letter-spacing:-2px;white-space:nowrap;overflow:hidden}
+.bar .adv{color:var(--mut);font-size:.9rem}
+#fav{font-size:1.2rem;color:#e0a800}
+.sq.l{background-color:#ecdfc0;background-image:repeating-linear-gradient(98deg,rgba(255,255,255,.22) 0 5px,rgba(120,90,40,.04) 5px 11px)}
+.sq.d{background-color:#c49b60;background-image:repeating-linear-gradient(82deg,rgba(90,55,10,.1) 0 5px,rgba(255,225,170,.07) 5px 12px)}
+.sq.l i{color:#c49b60}.sq.d i{color:#ecdfc0}
+.pc,.pc.w,.pc.b{width:90%;height:90%;display:block;text-shadow:none}
+.pc svg{width:100%;height:100%;display:block;stroke-width:1.2;stroke-linejoin:round;filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.35))}
+.pc.w svg{fill:url(#gw);stroke:#555}
+.pc.b svg{fill:url(#gb);stroke:#000}
+.bar{gap:10px;padding:6px 0;min-height:52px}
+.bar .av{width:40px;height:40px;display:block;flex:none}
+.bar .av svg{width:100%;height:100%;display:block;border-radius:4px}
+.bar .inf{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.bar .nm{font-weight:700;font-size:.95rem}
+.bar .cp{display:flex;align-items:center;height:20px;letter-spacing:0;font-size:1rem}
+.bar .cp .pc{width:20px;height:20px;margin-right:-9px;flex:none}
+.bar .cp .adv{margin-left:16px;font-size:.8rem;color:var(--mut);font-weight:700}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="gw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c4c4c4"/></linearGradient>
+<linearGradient id="gb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6c6c6c"/><stop offset="1" stop-color="#1c1c1c"/></linearGradient>
+<symbol id="P" viewBox="0 0 45 45"><circle cx="22.5" cy="13" r="5.5"/><path d="M16 21h13c0 6 4 8 5 14H11c1-6 5-8 5-14z"/><rect x="9" y="35" width="27" height="5" rx="2"/></symbol>
+<symbol id="R" viewBox="0 0 45 45"><path d="M12 10h5v3h3v-3h5v3h3v-3h5v8H12z"/><path d="M14 18h17v12H14z"/><path d="M11 30h23v5H11z"/><rect x="9" y="35" width="27" height="5" rx="2"/></symbol>
+<symbol id="N" viewBox="0 0 45 45"><path d="M10 40v-4c0-7 5-9 8-14-3-1-5-2-5-5l8-11 2-4 3 4c9 1 14 9 13 20l-1 14z"/><circle cx="21" cy="15" r="1.4" fill="#222" stroke="none"/></symbol>
+<symbol id="B" viewBox="0 0 45 45"><circle cx="22.5" cy="7" r="3"/><path d="M22.5 10c-7 4-9 10-9 15 0 3 2 5 4 6h10c2-1 4-3 4-6 0-5-2-11-9-15z"/><path d="M15 31h15v4H15z"/><rect x="9" y="35" width="27" height="5" rx="2"/><path d="M22.5 15v7M19 18.5h7" stroke-width="1.6" fill="none"/></symbol>
+<symbol id="Q" viewBox="0 0 45 45"><circle cx="8" cy="12" r="2.5"/><circle cx="15" cy="8" r="2.5"/><circle cx="22.5" cy="6.5" r="2.5"/><circle cx="30" cy="8" r="2.5"/><circle cx="37" cy="12" r="2.5"/><path d="M8 14l5 16h19l5-16-7 8-3-12-4 12-4-12-3 12z"/><path d="M12 30h21v5H12z"/><rect x="9" y="35" width="27" height="5" rx="2"/></symbol>
+<symbol id="K" viewBox="0 0 45 45"><path d="M21 3h3v4h4v3h-4v4h-3v-4h-4V7h4z"/><path d="M22.5 16c-3-3-12-3-12 6 0 4 2 6 4 8h16c2-2 4-4 4-8 0-9-9-9-12-6z"/><path d="M12 30h21v5H12z"/><rect x="9" y="35" width="27" height="5" rx="2"/></symbol>
+</defs></svg>
+<main>
+<header><h1>♞ Eröffnungstrainer</h1><button id="theme" aria-label="Design wechseln">◐</button></header>
+<div class="card">
+<div class="row"><select id="line" aria-label="Eröffnung"></select><button id="fav" aria-label="Favorit">☆</button></div>
+<div class="row" style="margin-top:8px"><button id="sw">Ich spiele Weiß</button><button id="sb">Ich spiele Schwarz</button></div>
+</div>
+<div id="tb" class="bar"></div><div id="board"></div><div id="bb" class="bar"></div>
+<div class="card"><div id="msg"></div><div id="moves" class="mut"></div></div>
+<div id="demo" class="row" style="margin-bottom:10px;display:none"><button id="dprev" aria-label="Zug zurück">⏮</button><button id="dplay">▶ Plan abspielen</button><button id="dnext" aria-label="Zug vor">⏭</button><button id="dgo">🔀 Plan weiterspielen</button></div>
+<div class="row" style="margin-bottom:10px"><button id="hint">💡 Hinweis</button><button id="undo">↩ Zug zurück</button><button id="reset">⟳ Neustart</button><button id="learn">🎓 Lernmodus</button></div>
+<div class="card"><strong>Fortschritt</strong><table id="prog"></table></div>
+</main>
+<script>
+var P={K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟\uFE0E"};
+var L=[
+{n:"Sizilianisch: Najdorf, Englischer Angriff",
+m:"e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6".split(" "),
+s:"e4 c5 Sf3 d6 d4 cxd4 Sxd4 Sf6 Sc3 a6 Le3 e5 Sb3 Le6".split(" "),
+t:["Königsbauer: Zentrum und Raum.","Sizilianisch: Schwarz kämpft asymmetrisch um d4.","Springer entwickeln und d4 vorbereiten.","…d6 stützt e5 und öffnet den Läufer c8.","d4 sprengt Schwarz’ Flügelbauern.","Schwarz tauscht den c-Bauern gegen den d-Bauern.","Offenes Sizilianisch: Springer zentral.","…Sf6 greift e4 an.","Sc3 verteidigt e4.","Najdorf: …a6 verhindert Sb5 und Lb5+.","Englischer Angriff: Le3, später f3, Dd2, 0-0-0.","…e5 vertreibt den Springer, d5 wird schwach.","Sb3 hält d5 im Blick.","…Le6 entwickelt und bekämpft d5 und c4."]},
+{n:"Französisch: Winawer, Giftbauer-Variante",
+m:"e2e4 e7e6 d2d4 d7d5 b1c3 f8b4 e4e5 c7c5 a2a3 b4c3 b2c3 g8e7 d1g4 d8c7 g4g7 h8g8 g7h7 c5d4 g1e2 b8c6".split(" "),
+s:"e4 e6 d4 d5 Sc3 Lb4 e5 c5 a3 Lxc3+ bxc3 Se7 Dg4 Dc7 Dxg7 Tg8 Dxh7 cxd4 Se2 Sbc6".split(" "),
+t:["Königsbauer.","Französisch: …e6 bereitet …d5 vor.","d4 baut das Bauernzentrum auf.","…d5 greift e4 an.","Sc3 verteidigt e4.","Winawer: …Lb4 nagelt den Springer.","e5 sperrt das Zentrum und gewinnt Raum.","…c5 greift die Bauernkette bei d4 an.","a3 fragt den Läufer.","…Lxc3+ gibt das Läuferpaar für Bauernschäden.","bxc3 gibt Weiß Zentrum und Läuferpaar.","…Se7 ist der Hauptzug und bereitet …Sbc6 vor.","Dg4 greift g7 an.","…Dc7 greift e5 und c3 an.","Dxg7 nimmt den Giftbauern.","…Tg8 greift die Dame an.","Dxh7: scharfe Hauptvariante.","…cxd4 öffnet die c-Linie.","Se2 verteidigt c3.","…Sbc6 erhöht den Druck auf d4 und e5."]},
+{n:"Baltic-Verteidigung (…Lf5), Abtauschvariante",
+m:"d2d4 d7d5 c2c4 c8f5 b1c3 e7e6 c4d5 e6d5 g1f3 g8f6 c1f4 f8d6 f4d6 d8d6".split(" "),
+s:"d4 d5 c4 Lf5 Sc3 e6 cxd5 exd5 Sf3 Sf6 Lf4 Ld6 Lxd6 Dxd6".split(" "),
+t:["Damenbauer.","…d5 antwortet symmetrisch.","c4: Damengambit.","Baltic: …Lf5 entwickelt den Läufer vor …e6.","Sc3 aktiviert den Springer und kontrolliert e4.","…e6 stützt d5 und schließt die Diagonale.","cxd5 klärt die Spannung.","…exd5 gibt Schwarz ein solides Zentrum.","Sf3 entwickelt und schützt d4.","…Sf6 entwickelt und kontrolliert e4.","Lf4 stellt den Läufer vor die Bauernkette.","…Ld6 fordert den Läufertausch.","Lxd6 tauscht den Läufer.","…Dxd6: Schwarz steht gleichwertig."]}
+];
+var START="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR",KEY="schach-eroeffnungen";
+var prog={};try{prog=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(prog))}catch(e){}}
+var st={li:0,side:"w",ply:0,h:[],sel:null,hint:0,mis:0,msg:"",ok:true,done:false,last:null};
+var $=function(i){return document.getElementById(i)};
+function parse(){return START.split("/").map(function(r){var o=[];for(var i=0;i<r.length;i++){var c=r[i];if(/\d/.test(c))for(var k=0;k<+c;k++)o.push("");else o.push(c)}return o})}
+function rc(s){return[8-+s[1],s.charCodeAt(0)-97]}
+function mv(b,u){var nb=b.map(function(r){return r.slice()}),f=rc(u.slice(0,2)),t=rc(u.slice(2,4));nb[t[0]][t[1]]=nb[f[0]][f[1]];nb[f[0]][f[1]]="";return nb}
+function line(){return L[st.li]}
+function play(user){var l=line(),u=l.m[st.ply];st.h[st.ply+1]=mv(st.h[st.ply],u);st.last=u;st.msg=(user?"✓ ":"Gegner: ")+l.s[st.ply]+": "+l.t[st.ply];st.ok=true;st.ply++;st.hint=0;st.sel=null}
+function auto(){var l=line();while(st.ply<l.m.length&&(st.ply%2?"b":"w")!==st.side)play(false);if(st.ply>=l.m.length)finish()}
+function finish(){if(st.done)return;st.done=true;var k=st.li+st.side,p=prog[k]||{d:0,m:0};p.d++;p.m+=st.mis;prog[k]=p;save();st.msg+="  🎉 Variante geschafft, Fehler: "+st.mis}
+function start(){st.h=[parse()];st.ply=0;st.sel=null;st.hint=0;st.mis=0;st.done=false;st.last=null;st.ok=true;st.msg="Finde den richtigen Zug für "+(st.side==="w"?"Weiß":"Schwarz")+".";auto();render()}
+function click(s){
+ if(st.done)return;var b=st.h[st.ply],r=rc(s),p=b[r[0]][r[1]];
+ var mine=p&&((st.side==="w")===(p===p.toUpperCase()));
+ if(st.sel===null){if(mine){st.sel=s}}
+ else if(st.sel===s){st.sel=null}
+ else if(mine){st.sel=s}
+ else{
+  var u=st.sel+s;
+  if(u===line().m[st.ply]){play(true);auto()}
+  else{st.mis++;st.ok=false;st.msg="Nicht der Hauptzug der Variante. Versuch es nochmal oder nutze den Hinweis.";st.sel=null}
+ }
+ render()}
+function render(){
+ var b=st.h[st.ply],l=line(),h="",exp=st.done?null:l.m[st.ply],hs=[];
+ if(exp){if(st.hint>=1)hs.push(exp.slice(0,2));if(st.hint>=2)hs.push(exp.slice(2,4))}
+ var last=st.last?[st.last.slice(0,2),st.last.slice(2,4)]:[];
+ for(var i=0;i<8;i++)for(var j=0;j<8;j++){
+  var r=st.side==="w"?i:7-i,c=st.side==="w"?j:7-j,s=String.fromCharCode(97+c)+(8-r),p=b[r][c];
+  var cl="sq "+((r+c)%2?"d":"l")+(last.indexOf(s)>=0?" last":"")+(st.sel===s?" sel":"")+(hs.indexOf(s)>=0?" hint":"");
+  h+='<div class="'+cl+'" data-s="'+s+'">'+(p?'<span class="pc '+(p===p.toUpperCase()?"w":"b")+'">'+P[p.toUpperCase()]+"</span>":"")+"</div>"}
+ $("board").innerHTML=h;
+ $("msg").innerHTML='<span class="'+(st.ok?"ok":"bad")+'">'+st.msg+"</span>";
+ var mt="";for(var k=0;k<st.ply;k++)mt+=(k%2?"":(k/2+1)+". ")+l.s[k]+" ";
+ $("moves").textContent=l.n+(mt?" · "+mt:"");
+ $("sw").className=st.side==="w"?"on":"";$("sb").className=st.side==="b"?"on":"";
+ var t="<tr><th>Eröffnung</th><th>Weiß</th><th>Schwarz</th></tr>";
+ L.forEach(function(x,i){t+="<tr><td>"+x.n.split(":")[0].split(" (")[0]+"</td>";["w","b"].forEach(function(sd){var p=prog[i+sd];t+="<td>"+(p?p.d+"× · "+p.m+" Fehler":"–")+"</td>"});t+="</tr>"});
+ $("prog").innerHTML=t}
+$("board").addEventListener("click",function(e){var el=e.target.closest(".sq");if(el)click(el.getAttribute("data-s"))});
+$("line").innerHTML=L.map(function(x,i){return'<option value="'+i+'">'+x.n+"</option>"}).join("");
+$("line").onchange=function(){st.li=+this.value;start()};
+$("sw").onclick=function(){st.side="w";start()};
+$("sb").onclick=function(){st.side="b";start()};
+$("reset").onclick=start;
+$("hint").onclick=function(){if(st.done)return;st.hint=Math.min(2,st.hint+1);st.sel=null;st.msg=st.hint===1?"Hinweis: Dieses Feld enthält die Figur, die ziehen soll.":"Hinweis: Das ist das Zielfeld.";st.ok=true;render()};
+$("undo").onclick=function(){var f=st.side==="w"?0:1;if(st.ply<=f)return;var t=st.ply-1;while(t>f&&(t%2?"b":"w")!==st.side)t--;st.ply=t;st.h.length=t+1;st.done=false;st.sel=null;st.hint=0;st.last=null;st.ok=true;st.msg="Zug zurückgenommen.";render()};
+$("theme").onclick=function(){var d=document.documentElement,cur=d.getAttribute("data-theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");d.setAttribute("data-theme",cur==="dark"?"light":"dark")};
+var busy=false,tok=0,r0=render;
+function play(user){var l=line(),u=l.m[st.ply];st.h[st.ply+1]=mv(st.h[st.ply],u);st.last=u;st.anim=u;st.msg=(user?"✓ ":"Gegner: ")+l.s[st.ply]+": "+l.t[st.ply];st.ok=true;st.ply++;st.hint=0;st.sel=null}
+function opp(){var l=line();if(st.ply>=l.m.length||(st.ply%2?"b":"w")===st.side)return;busy=true;var k=tok;setTimeout(function(){if(k!==tok)return;play(false);busy=false;if(st.ply>=l.m.length)finish();render()},550)}
+function start(){tok++;busy=false;st.h=[parse()];st.ply=0;st.sel=null;st.hint=0;st.mis=0;st.done=false;st.last=null;st.anim=null;st.ok=true;st.msg="Finde den richtigen Zug für "+(st.side==="w"?"Weiß":"Schwarz")+".";render();opp()}
+function click_old(s){
+ if(st.done||busy)return;var b=st.h[st.ply],r=rc(s),p=b[r[0]][r[1]],mine=p&&((st.side==="w")===(p===p.toUpperCase()));
+ if(st.sel===null){if(mine)st.sel=s}
+ else if(st.sel===s)st.sel=null;
+ else if(mine)st.sel=s;
+ else{var u=st.sel+s;
+  if(u===line().m[st.ply]){play(true);if(st.ply>=line().m.length)finish();render();opp();return}
+  st.mis++;st.ok=false;st.msg="Nicht der Hauptzug der Variante. Versuch es nochmal oder nutze den Hinweis.";st.sel=null;render();var bd=$("board");bd.classList.add("shake");setTimeout(function(){bd.classList.remove("shake")},300);return}
+ render()}
+render=function(){r0();var bd=$("board"),sq=bd.children;
+ for(var i=0;i<64;i++){var el=sq[i],s=el.getAttribute("data-s"),c=i%8,r=(i/8)|0,h="";
+  if(c===0)h+='<i class="rk">'+s[1]+"</i>";if(r===7)h+='<i class="fl">'+s[0]+"</i>";if(h)el.insertAdjacentHTML("beforeend",h)}
+ if(st.anim){var a=st.anim;st.anim=null;var d=bd.querySelector('[data-s="'+a.slice(2)+'"] .pc'),f=bd.querySelector('[data-s="'+a.slice(0,2)+'"]');
+  if(d&&f){var rt=d.parentNode.getBoundingClientRect(),rf=f.getBoundingClientRect();d.style.transform="translate("+(rf.left-rt.left)+"px,"+(rf.top-rt.top)+"px)";d.style.zIndex=9;d.getBoundingClientRect();d.style.transition="transform .3s ease";d.style.transform="";setTimeout(function(){d.style.zIndex="";d.style.transition=""},330)}}};
+var h0=$("hint").onclick;$("hint").onclick=function(){if(!busy)h0()};
+$("undo").onclick=function(){var f=st.side==="w"?0:1;if(st.ply<=f)return;tok++;busy=false;var t=st.ply-1;while(t>f&&(t%2?"b":"w")!==st.side)t--;st.ply=t;st.h.length=t+1;st.done=false;st.sel=null;st.hint=0;st.last=null;st.anim=null;st.ok=true;st.msg="Zug zurückgenommen.";render()};
+var dr=null,noclick=false,r1=render,f0=finish;
+function legal(b,s){
+ var q=rc(s),R=q[0],C=q[1],p=b[R][C],w=p===p.toUpperCase(),t=p.toUpperCase(),o=[];
+ function at(r,c){return r>=0&&r<8&&c>=0&&c<8}
+ function en(x){return x&&((x===x.toUpperCase())!==w)}
+ function slide(dr,dc){for(var r=R+dr,c=C+dc;at(r,c);r+=dr,c+=dc){var x=b[r][c];if(!x)o.push([r,c]);else{if(en(x))o.push([r,c]);break}}}
+ function step(dr,dc){var r=R+dr,c=C+dc;if(at(r,c)&&(!b[r][c]||en(b[r][c])))o.push([r,c])}
+ var D=[[1,1],[1,-1],[-1,1],[-1,-1]],O=[[1,0],[-1,0],[0,1],[0,-1]];
+ if(t==="N")[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].forEach(function(d){step(d[0],d[1])});
+ else if(t==="K")D.concat(O).forEach(function(d){step(d[0],d[1])});
+ else if(t==="P"){var d=w?-1:1,sr=w?6:1;if(at(R+d,C)&&!b[R+d][C]){o.push([R+d,C]);if(R===sr&&!b[R+2*d][C])o.push([R+2*d,C])}[-1,1].forEach(function(k){if(at(R+d,C+k)&&en(b[R+d][C+k]))o.push([R+d,C+k])})}
+ else{(t!=="R"?D:[]).concat(t!=="B"?O:[]).forEach(function(d){slide(d[0],d[1])})}
+ return o.map(function(x){return String.fromCharCode(97+x[1])+(8-x[0])})}
+function attempt(f,t){
+ if(legal(st.h[st.ply],f).indexOf(t)<0){st.sel=null;render();return}
+ if(f+t===line().m[st.ply]){play(true);if(st.ply>=line().m.length)finish();render();opp();return}
+ st.mis++;st.ok=false;st.msg="Nicht der Hauptzug der Variante. Versuch es nochmal oder nutze den Hinweis.";st.sel=null;render();
+ var bd=$("board");bd.classList.add("shake");setTimeout(function(){bd.classList.remove("shake")},300)}
+function click(s){
+ if(st.done||busy||noclick)return;var b=st.h[st.ply],r=rc(s),p=b[r[0]][r[1]],mine=p&&((st.side==="w")===(p===p.toUpperCase()));
+ if(st.sel===null){if(mine)st.sel=s}
+ else if(st.sel===s)st.sel=null;
+ else if(mine)st.sel=s;
+ else{attempt(st.sel,s);return}
+ render()}
+render=function(){
+ var l=line(),i=st.ply,myTurn=!st.done&&!busy&&i<l.m.length&&(i%2?"b":"w")===st.side;
+ if(st.learn&&myTurn)st.hint=2;
+ r1();
+ if(st.sel&&!st.done){var bd=$("board"),b=st.h[st.ply];legal(b,st.sel).forEach(function(s){var e=bd.querySelector('[data-s="'+s+'"]');if(e)e.classList.add(e.querySelector(".pc")?"cap":"dot")})}
+ if(st.learn&&myTurn)$("msg").innerHTML+='<br><b>🎓 Spiele '+l.s[i]+'</b> – '+l.t[i];
+ $("learn").className=st.learn?"on":""};
+finish=function(){if(st.learn){if(!st.done){st.done=true;st.msg+="  🎉 Geschafft im Lernmodus (zählt nicht zum Fortschritt)"}}else f0()};
+$("learn").onclick=function(){st.learn=!st.learn;if(!st.learn)st.hint=0;render()};
+$("board").addEventListener("pointerdown",function(e){
+ if(st.done||busy||e.button>0)return;var se=e.target.closest(".sq");if(!se)return;
+ var s=se.getAttribute("data-s"),q=rc(s),p=st.h[st.ply][q[0]][q[1]];
+ if(!p||((st.side==="w")!==(p===p.toUpperCase())))return;
+ dr={s:s,x:e.clientX,y:e.clientY,on:false,el:null}});
+window.addEventListener("pointermove",function(e){
+ if(!dr)return;var dx=e.clientX-dr.x,dy=e.clientY-dr.y;
+ if(!dr.on){if(dx*dx+dy*dy<64)return;dr.on=true;st.sel=dr.s;render();
+  dr.el=$("board").querySelector('[data-s="'+dr.s+'"] .pc');if(!dr.el){dr=null;return}
+  dr.el.style.pointerEvents="none";dr.el.style.zIndex=20;dr.el.style.transition="none"}
+ dr.el.style.transform="translate("+dx+"px,"+dy+"px) scale(1.12)"});
+window.addEventListener("pointerup",function(e){
+ if(!dr)return;var d=dr;dr=null;if(!d.on)return;noclick=true;setTimeout(function(){noclick=false},60);
+ var t=document.elementFromPoint(e.clientX,e.clientY),sq=t&&t.closest?t.closest("#board .sq"):null,to=sq?sq.getAttribute("data-s"):null;
+ if(to&&to!==d.s)attempt(d.s,to);else render()});
+window.addEventListener("pointercancel",function(){if(dr){var o=dr.on;dr=null;if(o)render()}});
+var GD={N:"S",B:"L",R:"T",Q:"D"},FAV={},r2,f1,lg0=legal;
+try{FAV=JSON.parse(localStorage.getItem("schach-fav")||"{}")}catch(e){}
+function mv(b,u){var nb=b.map(function(r){return r.slice()}),f=rc(u.slice(0,2)),t=rc(u.slice(2,4)),p=nb[f[0]][f[1]];
+ if(p&&p.toUpperCase()==="K"&&Math.abs(t[1]-f[1])===2){var k=t[1]>f[1];nb[t[0]][k?5:3]=nb[t[0]][k?7:0];nb[t[0]][k?7:0]=""}
+ nb[t[0]][t[1]]=p;nb[f[0]][f[1]]="";return nb}
+legal=function(b,s){var o=lg0(b,s),q=rc(s),p=b[q[0]][q[1]];
+ if(p&&p.toUpperCase()==="K"){var w=p===p.toUpperCase(),r=w?"1":"8";
+  if(s==="e"+r){var R=w?"R":"r",rw=w?7:0,E=function(f){var z=rc(f+r);return !b[z[0]][z[1]]};
+   if(b[rw][7]===R&&E("f")&&E("g"))o.push("g"+r);if(b[rw][0]===R&&E("b")&&E("c")&&E("d"))o.push("c"+r)}}
+ return o};
+function san2u(b,w,s){
+ s=s.replace(/[+#]/g,"");
+ if(s.indexOf("O-O")===0){var k=w?"1":"8";return s==="O-O"?"e"+k+"g"+k:"e"+k+"c"+k}
+ var m=/^([NBRQK])?([a-h])?([1-8])?x?([a-h][1-8])$/.exec(s);if(!m)return null;
+ var pc=m[1]||"P",to=m[4],res=[];
+ for(var r=0;r<8;r++)for(var c=0;c<8;c++){var p=b[r][c];
+  if(!p||(p===p.toUpperCase())!==w||p.toUpperCase()!==pc)continue;
+  var f=String.fromCharCode(97+c)+(8-r);
+  if(m[2]&&m[2]!==f[0])continue;if(m[3]&&m[3]!==f[1])continue;
+  if(legal(b,f).indexOf(to)>=0)res.push(f)}
+ return res.length?res[0]+to:null}
+L[0].p="Weiß: f3, Dd2 und lange Rochade, dann g4–g5 und h4 zum Königsangriff. Schwarz: …b5, …Sbd7 und …Tc8 für Gegenspiel am Damenflügel.";
+L[1].p="Weiß: Läuferpaar und Königsangriff gegen g7/h7. Schwarz: Doppelbauern auf c3 angreifen (…Da5, …Sa5) und die Felder c4/d5 besetzen.";
+L[2].p="Weiß: Minderheitenangriff b4–b5 gegen c6/c7. Schwarz: …c5, …Sc6 und …Se4 für aktives Spiel, die Struktur ist gesund.";
+L.push(
+{n:"Italienisch: Giuoco Pianissimo",sn:"e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Re1 a6 Bb3 Ba7",p:"Weiß: langsam aufbauen (Sbd2–f1–g3, h3), dann d4. Schwarz: …h6, …Le6 oder …d5, um das Zentrum zu halten."},
+{n:"Spanisch: Geschlossene Hauptvariante",sn:"e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3",p:"Weiß: d4 durchsetzen, Sbd2–f1–g3 und Druck auf e5. Schwarz: …Sa5, …c5 und …Sc6 für Gegenspiel am Damenflügel."},
+{n:"Londoner System",sn:"d4 d5 Bf4 Nf6 e3 e6 Nf3 Bd6 Bg3 O-O Nbd2 c5 c3 Nc6",p:"Weiß: Ld3, Se5 und Df3 für Angriff am Königsflügel. Schwarz: …Lxg3 mit Tempo, …Dc7 und …e5-Vorstoß."},
+{n:"Damengambit abgelehnt: Orthodox",sn:"d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6 cxd5 Nxd5 Bxe7 Qxe7",p:"Weiß: Minderheitenangriff b4–b5 oder e4-Vorstoß. Schwarz: …c5, …Lb7 und …Sd7 lösen die Stellung."},
+{n:"Damengambit angenommen: Hauptlinie",sn:"d4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6 Qe2 b5 Bb3 Bb7",p:"Weiß: Td1, Sc3 und Zentrum mit e4. Schwarz: …cxd4 und …Sc6 lösen das Zentrum auf, der Bauer auf b5 gibt Raum."},
+{n:"Slawisch: Hauptlinie",sn:"d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O Nbd7",p:"Weiß: Dame nach e2, Se5 und e4-Vorstoß. Schwarz: …O-O, …Dc7 und …e5 für gleichwertiges Spiel."},
+{n:"Englisch: Vierspringer-Variante",sn:"c4 e5 Nc3 Nf6 Nf3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6 O-O Be7",p:"Weiß: d3, a3 und b4 für Raum am Damenflügel. Schwarz: …f5 oder …O-O mit Zentrumsgegenspiel."},
+{n:"Katalanisch: Offen",sn:"d4 Nf6 c4 e6 g3 d5 Bg2 Be7 Nf3 O-O O-O dxc4 Qc2 a6 Qxc4 b5 Qc2 Bb7",p:"Weiß: Sbd2 oder Sc3, Dc2 und Druck auf die Diagonale a1–h8. Schwarz: …c5 oder …Sbd7 mit Gegendruck im Zentrum."},
+{n:"Königsindisch: Klassisch",sn:"d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7",p:"Weiß: c5 am Damenflügel und Sd2–b3. Schwarz: …Sd7, …f5 und …g5 für den Königsangriff."},
+{n:"Nimzo-Indisch: Rubinstein",sn:"d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3 dxc4 Bxc4 Qc7",p:"Weiß: Läuferpaar und e4-Vorstoß. Schwarz: Doppelbauern anvisieren mit …e5 und …Sa5, Felder c4/e4 nutzen."},
+{n:"Caro-Kann: Klassisch",sn:"e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6",p:"Weiß: Raumvorteil mit Lf4, O-O-O und Se5. Schwarz: …Sgf6, …Dc7 und …c5 für eine robuste Struktur."},
+{n:"Skandinavisch: Dame nach a5",sn:"e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5 Bd2 e6",p:"Weiß: Entwicklungsvorsprung, Zentrum und Sb5-Drohungen. Schwarz: …Sbd7, …Lb4 und lange Rochade."},
+{n:"Russisch (Petrow)",sn:"e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7 c4 Nb4 Be2 O-O",p:"Weiß: Sc3 und Dame nach b3 für Druck auf den Gegner. Schwarz: …Sf6/…Lf5 und Springer wegtauschen, solides Spiel."}
+);
+L.forEach(function(l){
+ if(!l.m){var b=parse(),m=[],s=[];
+  l.sn.split(" ").every(function(x,k){var u=san2u(b,k%2===0,x);if(!u)return false;m.push(u);s.push(x.replace(/[NBRQ]/g,function(c){return GD[c]}));b=mv(b,u);return true});
+  l.m=m;l.s=s}
+ l.t=l.m.map(function(_,k){return(l.t&&l.t[k])||"Hauptzug der Variante."})});
+function buildSel(){var ix=L.map(function(_,i){return i}).sort(function(a,b){return(FAV[b]?1:0)-(FAV[a]?1:0)||a-b});
+ $("line").innerHTML=ix.map(function(i){return'<option value="'+i+'">'+(FAV[i]?"★ ":"")+L[i].n+"</option>"}).join("");$("line").value=st.li}
+$("fav").onclick=function(){if(FAV[st.li])delete FAV[st.li];else FAV[st.li]=1;try{localStorage.setItem("schach-fav",JSON.stringify(FAV))}catch(e){}buildSel();render()};
+function bar(a,n,c,adv){return'<span class="av">'+a+"</span><span>"+n+'</span><span class="cp">'+c+'</span><span class="adv">'+(adv>0?"+"+adv:"")+"</span>"}
+function bars(){var b=st.h[st.ply],V={P:1,N:3,B:3,R:5,Q:9},I={P:8,N:2,B:2,R:2,Q:1},n={w:{},b:{}},vw=0,vb=0;
+ b.forEach(function(r){r.forEach(function(p){if(!p||p.toUpperCase()==="K")return;var c=p===p.toUpperCase()?"w":"b",t=p.toUpperCase();n[c][t]=(n[c][t]||0)+1;if(c==="w")vw+=V[t];else vb+=V[t]})});
+ function lost(c){var h="";["Q","R","B","N","P"].forEach(function(t){for(var k=n[c][t]||0;k<I[t];k++)h+='<span class="pc '+c+'">'+P[t]+"</span>"});return h}
+ var me=st.side,ot=me==="w"?"b":"w",a=me==="w"?vw-vb:vb-vw;
+ $("bb").innerHTML=bar("🙂","Du",lost(ot),a);$("tb").innerHTML=bar("🤖","Bot",lost(me),-a)}
+r2=render;render=function(){r2();bars();$("fav").textContent=FAV[st.li]?"★":"☆";$("line").value=st.li};
+f1=finish;finish=function(){var was=st.done;f1();if(!was&&st.done)st.msg+="<br>💡 <b>So nutzt du die Stellung:</b> Spiele den Plan jetzt weiter."};
+var dm=null,r3,s0=start,u1=$("undo").onclick;
+var CT=["f3 Be7 Qd2 O-O O-O-O Nbd7 g4 b5","f4 Bd7 Qd3 dxc3 Qxc3 Qa5","e3 O-O Bd3 Bxd3 Qxd3 Nc6","h3 h6 Nbd2 Re8 Nf1 Be6","Na5 Bc2 c5 d4 Qc7 Nbd2 cxd4 cxd4","Bd3 Bxg3 hxg3 Qe7 Qe2 e5","Nxd5 exd5 Rc1 Be6 Qa4 c5","Rd1 Nbd7 Nc3 Rc8 a3 Bd6","Qe2 Bg6 e4 O-O Bd3 Bh5","d3 O-O a3 a5 b4 axb4","Bg5 Nbd7 Nbd2 Rc8","Ne1 Nd7 Nd3 f5 Bd2 Nf6 f3 f4","Bd3 e5 Qc2 Re8 Nd2 Na5","Bd2 Ngf6 O-O-O Be7 Ne4 Nxe4 Qxe4","Qe2 Bb4 O-O Bxc3 Bxc3 Qc7","Nc3 Bf5 a3 Nxc3 bxc3 Nc6"];
+CT.forEach(function(c,i){L[i].c=c});
+function dpause(){if(dm&&dm.tm){clearInterval(dm.tm);dm.tm=null}}
+function stopDemo(rs){if(!dm)return;dpause();var len=dm.len;dm=null;if(rs){var l=line();st.ply=len;st.h.length=len+1;st.last=l.m[len-1];st.anim=null}}
+function demoInit(){var l=line(),len=l.m.length,b=st.h[len],w=len%2===0,u=[],s=[];
+ (l.c||"").split(" ").every(function(x,k){var v=san2u(b,(k%2===0)===w,x);if(!v)return false;u.push(v);s.push(x.replace(/[NBRQ]/g,function(c){return GD[c]}));b=mv(b,v);st.h[len+u.length]=b;return true});
+ dm={k:0,u:u,s:s,tm:null,len:len}}
+function dgo(k){var l=line(),n=dm.u.length;k=Math.max(0,Math.min(n,k));var f=k>dm.k;dm.k=k;st.ply=dm.len+k;st.last=k?dm.u[k-1]:l.m[dm.len-1];st.anim=f?dm.u[k-1]:null;st.msg="<b>▶ Plan:</b> "+l.p;st.ok=true;render()}
+start=function(){stopDemo(false);s0()};$("reset").onclick=start;
+$("undo").onclick=function(){if(dm){stopDemo(true);st.msg="Zurück zur Endstellung.";render()}else u1()};
+$("dplay").onclick=function(){if(!st.done)return;if(!dm)demoInit();if(dm.tm){dpause();render();return}if(!dm.u.length)return;
+ if(dm.k>=dm.u.length)dgo(0);dgo(dm.k+1);
+ dm.tm=setInterval(function(){if(!dm)return;if(dm.k>=dm.u.length){dpause();render();return}dgo(dm.k+1)},1200);render()};
+$("dnext").onclick=function(){if(!st.done)return;if(!dm)demoInit();dpause();dgo(dm.k+1)};
+$("dprev").onclick=function(){if(!dm)return;dpause();dgo(dm.k-1)};
+r3=render;render=function(){var l=line(),o=l.s;if(dm)l.s=o.concat(dm.s);else if(pm)l.s=o.concat(pm.s);r3();l.s=o;
+ $("demo").style.display=st.done?"":"none";
+ $("dplay").textContent=dm&&dm.tm?"⏸ Pause":(dm&&dm.k>=dm.u.length?"↻ Nochmal":"▶ Plan abspielen")};
+var pm=null,a0=attempt,s1=start,u2=$("undo").onclick,hh=$("hint").onclick,r4;
+var VB=["f3 Be7 Qd2 O-O O-O-O Nbd7 g4 Nb6 g5 Nh5","f4 Bd7 Qd3 dxc3 Qxc3 Nf5","e3 O-O Bd3 Bxd3 Qxd3 Re8 O-O Nbd7","h3 h6 Nbd2 Be6 Bxe6 fxe6","Na5 Bc2 c5 d4 Qc7 Nbd2 Nc6 d5 Nd8","Bd3 Bxg3 hxg3 b6 Ne5 Bb7","Rc1 c6 Qc2 Nd7 Nxd5 exd5","Rd1 Nbd7 Nc3 Bd6 e4 O-O","Qe2 Bg6 e4 O-O Bg5 h6 Bh4 Bxc3 bxc3 Qa5","d3 O-O a3 Be6 b4 f6","Bg5 h6 Bxf6 Bxf6 Nbd2 Nd7","Ne1 Nd7 Be3 f5 f3 f4 Bf2 g5","Bd3 e5 Qc2 Rd8 e4 Bg4","Bd2 Ngf6 O-O-O Be7 Kb1 O-O","Qe2 Bb4 O-O Nbd7 Rfd1 O-O","Nc3 Bf5 a3 Nxc3 bxc3 Bd6"];
+var VN=[["…b5: Gegenspiel am Damenflügel","…Sb6: Springer gegen g5 vorbereitet"],["…Da5: Druck auf c3","…Sf5: aktiver Springer"],["…Sc6: Zentrumsdruck","…Te8 und …Sbd7: solider Aufbau"],["…Te8: klassischer Aufbau","…Le6: Läufertausch"],["…cxd4: Zentrum öffnen","…Sc6: Gegenstoß gegen d5"],["…Dc7: ruhiger Königsflügel","…b6 und …Lb7: Diagonale nutzen"],["Sxd5: Zentrumstausch","…c6: solide Struktur"],["…Tc8: Damenflügel","…Ld6: Druck auf e4"],["Ld3: Läufer aktiv","Lg5: Springer festnageln"],["…a5: Damenflügel","…Le6: Läufer aktiv"],["…Tc8: Gegendruck","…h6: Läufertausch"],["Sd3: klassisch","Le3: Bauernsturm …f4/…g5"],["Sd2: Springer manövriert","e4: Zentrumsvorstoß"],["Se4: Figurentausch","Kb1: ruhige Sicherung"],["Läuferpaar","Ruhiger Aufbau"],["…Sc6: Entwicklung","…Ld6: Läufer aktiv"]];
+L.forEach(function(l,i){l.v=[l.c,VB[i]];l.vn=VN[i]});
+function ptree(l,b0){var w=l.m.length%2===0,root={k:{},s:{}};
+ l.v.forEach(function(vs,vi){var n=root,b=b0;
+  vs.split(" ").every(function(x,k){var v=san2u(b,(k%2===0)===w,x);if(!v)return false;b=mv(b,v);
+   if(!n.k[v]){n.k[v]={k:{},s:{}};n.s[v]=x.replace(/[NBRQ]/g,function(c){return GD[c]})}n=n.k[v];return true});
+  n.l=l.vn[vi]});
+ return root}
+function pmUser(){return(st.ply%2?"b":"w")===st.side}
+function pmOpts(){return Object.keys(pm.n.k).map(function(u){return pm.n.s[u]})}
+function pend(){pm.end=true;st.done=true;st.msg+="<br>🏁 <b>Ende der Variante:</b> "+(pm.n.l||"")+". Mit „Plan erneut spielen“ wählst du eine andere Abzweigung."}
+function pplay(u,me){var s=pm.n.s[u];st.h[st.ply+1]=mv(st.h[st.ply],u);pm.s.push(s);st.last=u;st.anim=u;st.msg=(me?"✓ ":"Gegner: ")+s;pm.n=pm.n.k[u];st.ply++;st.sel=null;st.hint=0;st.ok=true;if(!Object.keys(pm.n.k).length)pend()}
+function popp(){var p=pm;if(!p||p.end||pmUser())return;var ks=Object.keys(p.n.k);busy=true;
+ setTimeout(function(){if(pm!==p||p.end)return;busy=false;pplay(ks[(Math.random()*ks.length)|0],false);render();popp()},750)}
+function startPlan(){var l=line(),len=l.m.length;if(dm)stopDemo(true);busy=false;st.h.length=len+1;st.ply=len;st.last=l.m[len-1];st.anim=null;st.done=false;st.sel=null;st.hint=0;st.ok=true;
+ pm={len:len,n:ptree(l,st.h[len]),s:[],mis:0,end:false};
+ st.msg="🔀 <b>Plan weiterspielen:</b> Spiele die Züge deines Plans. An Abzweigungen wählst du die Variante.";render();popp()}
+function pAttempt(f,t){if(legal(st.h[st.ply],f).indexOf(t)<0){st.sel=null;render();return}
+ var u=f+t;if(pm.n.k[u]){pplay(u,true);render();popp();return}
+ pm.mis++;st.ok=false;st.sel=null;st.msg="Nicht im Plan. Plan-Züge: "+pmOpts().join(" · ");render();
+ var b=$("board");b.classList.add("shake");setTimeout(function(){b.classList.remove("shake")},300)}
+attempt=function(f,t){if(pm&&!pm.end)pAttempt(f,t);else a0(f,t)};
+start=function(){pm=null;s1()};$("reset").onclick=start;
+$("undo").onclick=function(){if(pm){var l=line(),len=pm.len;pm=null;busy=false;st.ply=len;st.h.length=len+1;st.last=l.m[len-1];st.anim=null;st.done=true;st.sel=null;st.msg="Zurück zur Endstellung.";render()}else u2()};
+$("hint").onclick=function(){if(pm&&!pm.end){if(!busy&&pmUser()){st.msg="Plan-Züge: <b>"+pmOpts().join(" · ")+"</b>";st.ok=true;render()}}else hh()};
+$("dgo").onclick=function(){if(!st.done)return;dpause();startPlan()};
+r4=render;render=function(){r4();
+ if(pm&&!pm.end&&!st.done&&!busy&&pmUser()){var o=pmOpts();$("msg").innerHTML+='<br>🔀 '+(o.length>1?"Hier zweigt der Plan ab: "+o.length+" Varianten":"Ein Plan-Zug")+(st.learn?" – <b>"+o.join(" · ")+"</b>":"")}};
+var EM=/[\u{1F000}-\u{1FAFF}\u{23E9}-\u{23FF}\u25B6\u21A9\u27F3\u21BB\uFE0F]/gu,f2=finish,r5;
+function strip(s){return s.replace(EM,"")}
+function S(t){return'<svg viewBox="0 0 45 45"><use href="#'+t+'"/></svg>'}
+P={K:S("K"),Q:S("Q"),R:S("R"),B:S("B"),N:S("N"),P:S("P")};
+var AVP='<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="4" fill="#6b6762"/><circle cx="20" cy="15" r="7" fill="#d6d2cb"/><path d="M6 40c0-9 6-14 14-14s14 5 14 14z" fill="#d6d2cb"/></svg>';
+var AVB='<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="4" fill="#6b6762"/><path d="M20 5v6" stroke="#d6d2cb" stroke-width="2"/><circle cx="20" cy="5" r="2" fill="#d6d2cb"/><rect x="9" y="11" width="22" height="19" rx="4" fill="#d6d2cb"/><circle cx="15" cy="20" r="3" fill="#6b6762"/><circle cx="25" cy="20" r="3" fill="#6b6762"/><rect x="14" y="26" width="12" height="2" fill="#6b6762"/></svg>';
+bar=function(a,n,c,adv){var bot=n==="Bot";return'<span class="av">'+(bot?AVB:AVP)+'</span><div class="inf"><div class="nm">'+(bot?"Trainer-Bot":"Du")+'</div><div class="cp">'+c+(adv>0?'<span class="adv">+'+adv+"</span>":"")+"</div></div>"};
+finish=function(){var was=st.done;f2();if(!was&&st.done&&!pm){var m=st.msg,a=st.anim;startPlan();st.msg=m;st.anim=a}};
+$("dgo").textContent="Plan erneut spielen";$("dprev").textContent="Zurück";$("dnext").textContent="Weiter";$("theme").textContent="Design";document.querySelector("h1").textContent="Eröffnungstrainer";
+r5=render;render=function(){r5();var m=$("msg");m.innerHTML=strip(m.innerHTML);
+ ["hint","undo","reset","learn","dplay"].forEach(function(id){var e=$(id),t=strip(e.textContent).trim();if(t!==e.textContent)e.textContent=t})};
+buildSel();
+start();
+</script>
+</body>
+</html>
